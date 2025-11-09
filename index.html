@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Gerak & Gaya</title>
+    <!-- Memuat Tailwind CSS untuk styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Font kustom untuk tampilan yang lebih menarik */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a, #334155);
+            color: white;
+            overflow: hidden; /* Sembunyikan scrollbar agar confetti terlihat penuh */
+        }
+
+        /* Tampilan kotak soal */
+        .game-box {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem; /* Ukuran font poin */
+            font-weight: 900; /* Super tebal */
+            color: white;
+            border-radius: 0.75rem; /* Sudut membulat */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-height: 100px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .game-box:hover {
+            transform: scale(1.05) rotate(2deg); /* Efek hover */
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        /* Status kotak sudah dibuka */
+        .game-box.opened {
+            background: #475569 !important; /* Warna abu-abu */
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: scale(0.95);
+            text-shadow: none;
+        }
+
+        /* Modal (popup soal) */
+        #modal {
+            display: none; /* Sembunyi secara default */
+            transition: opacity 0.3s ease;
+        }
+
+        /* Tombol pilihan jawaban */
+        .answer-btn {
+            background-color: #e5e7eb; /* Abu-abu muda */
+            color: #1f2937; /* Teks gelap */
+            font-weight: 600;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+            text-align: left;
+        }
+
+        .answer-btn:hover {
+            background-color: #3b82f6; /* Biru saat hover */
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        /* Feedback jawaban */
+        #feedback {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-top: 1rem;
+            height: 40px; /* Beri ruang agar layout tidak "lompat" */
+        }
+
+        .correct {
+            color: #22c55e; /* Hijau */
+        }
+
+        .incorrect {
+            color: #ef4444; /* Merah */
+        }
+
+        /* Partikel confetti */
+        .confetti-particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            opacity: 0;
+            animation: confetti-fall 4s ease-out forwards;
+        }
+
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-100vh) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8">
+
+    <div id="game-container" class="max-w-7xl mx-auto">
+        <!-- HEADER: Judul dan Skor -->
+        <header class="text-center mb-6">
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-pink-400 to-blue-400 mb-2">
+                Petualangan Gerak & Gaya
+            </h1>
+            <div class="flex justify-center items-center gap-4">
+                <div class="bg-white/20 backdrop-blur-sm p-4 rounded-lg shadow-lg">
+                    <span class="text-lg font-semibold">SKOR TIM:</span>
+                    <span id="score-display" class="text-4xl font-black text-yellow-300 ml-3">0</span>
+                </div>
+                <button id="reset-button" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg transition-transform hover:scale-105">
+                    Mulai Ulang
+                </button>
+            </div>
+        </header>
+
+        <!-- PAPAN PERMAINAN: 20 Kotak -->
+        <main id="game-board" class="grid grid-cols-4 sm:grid-cols-5 gap-4">
+            <!-- Kotak-kotak akan dibuat oleh JavaScript -->
+        </main>
+    </div>
+
+    <!-- MODAL SOAL (Popup) -->
+    <div id="modal" class="fixed inset-0 bg-black bg-opacity-75 flex justify-center items-center p-4 z-50">
+        <div class="bg-white text-gray-900 rounded-xl shadow-2xl w-full max-w-2xl p-6 sm:p-8 transform transition-all scale-95" id="modal-content">
+            <!-- Judul Poin -->
+            <h2 class="text-2xl font-bold text-center mb-4">Tantangan <span id="modal-points" class="text-blue-600">0</span> Poin!</h2>
+            
+            <!-- Pertanyaan "Berwarna" -->
+            <p id="question-text" class="text-xl sm:text-2xl font-semibold mb-6 min-h-[100px] text-center">
+                <!-- Teks pertanyaan akan diisi oleh JavaScript -->
+            </p>
+
+            <!-- Pilihan Jawaban -->
+            <div id="answer-options" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Tombol jawaban akan dibuat oleh JavaScript -->
+            </div>
+
+            <!-- Feedback Benar/Salah -->
+            <div id="feedback" class="text-center"></div>
+        </div>
+    </div>
+
+    <!-- Container untuk Confetti -->
+    <div id="confetti-container" class="fixed inset-0 w-full h-full pointer-events-none z-[100]"></div>
+
+
+    <script>
+        // --- DATABASE SOAL ---
+        // 20 soal dengan tingkat kesulitan (poin) yang berbeda
+        const questions = [
+            // 5 Poin (Mudah - Konsep Dasar)
+            {
+                points: 5,
+                question: "Sesuatu dikatakan <span class='text-green-600'>bergerak</span> jika posisinya berubah terhadap...",
+                options: ["Waktu", "Titik acuan", "Kecepatan", "Massa benda"],
+                answer: 1 // Indeks dari "Titik acuan"
+            },
+            {
+                points: 5,
+                question: "Satuan internasional (SI) untuk <span class='text-red-600'>Gaya</span> adalah...",
+                options: ["Kilogram (kg)", "Meter per sekon (m/s)", "Newton (N)", "Joule (J)"],
+                answer: 2
+            },
+            {
+                points: 5,
+                question: "Bunyi dari <span class='text-blue-600'>Hukum I Newton</span> juga dikenal sebagai Hukum...",
+                options: ["Aksi-Reaksi", "Percepatan", "Kelembaman (Inersia)", "Gravitasi"],
+                answer: 2
+            },
+            {
+                points: 5,
+                question: "<span class='text-yellow-700'>Gaya gesek</span> adalah gaya yang arahnya selalu...",
+                options: ["Searah dengan gerak", "Berlawanan dengan gerak", "Tegak lurus dengan gerak", "Menuju pusat bumi"],
+                answer: 1
+            },
+            {
+                points: 5,
+                question: "Gerak Lurus Beraturan (GLB) memiliki <span class='text-purple-600'>kecepatan</span> yang...",
+                options: ["Berubah-ubah", "Selalu nol", "Konstan (tetap)", "Meningkat"],
+                answer: 2
+            },
+
+            // 10 Poin (Sedang - Aplikasi Sederhana)
+            {
+                points: 10,
+                question: "Saat mobil di-rem mendadak, penumpang <span class='text-red-600'>terdorong ke depan</span>. Peristiwa ini adalah contoh dari...",
+                options: ["Hukum I Newton", "Hukum II Newton", "Hukum III Newton", "Gaya gesek statis"],
+                answer: 0
+            },
+            {
+                points: 10,
+                question: "Gerak <span class='text-green-600'>buah kelapa jatuh</span> dari pohonnya adalah contoh dari...",
+                options: ["GLB (Gerak Lurus Beraturan)", "GLBB Dipercepat", "GLBB Diperlambat", "Gerak melingkar"],
+                answer: 1
+            },
+            {
+                points: 10,
+                question: "Mengapa <span class='text-gray-600'>sol sepatu bola</span> memiliki pul (tonjolan)?",
+                options: ["Agar lebih ringan", "Memperkecil gaya gesek", "Agar terlihat keren", "Memperbesar gaya gesek"],
+                answer: 3
+            },
+            {
+                points: 10,
+                question: "Sebuah <span class='text-blue-600'>meja</span> didorong oleh dua anak, Adi (10 N ke kanan) dan Budi (15 N ke kanan). Berapa <span class='text-purple-600'>resultan gayanya</span>?",
+                options: ["5 N ke kiri", "5 N ke kanan", "25 N ke kanan", "25 N ke kiri"],
+                answer: 2
+            },
+            {
+                points: 10,
+                question: "Tangan kita <span class='text-orange-500'>terasa sakit</span> saat memukul tembok. Ini adalah contoh... ",
+                options: ["Hukum I Newton", "Hukum II Newton", "Hukum III Newton (Aksi-Reaksi)", "Gaya berat"],
+                answer: 2
+            },
+            {
+                points: 10,
+                question: "Balok bermassa 2 kg didorong dengan gaya 10 N. Berapa <span class='text-teal-500'>percepatan</span> (a) balok tersebut? (Gunakan F = m * a)",
+                options: ["20 m/s²", "12 m/s²", "8 m/s²", "5 m/s²"],
+                answer: 3
+            },
+
+            // 15 Poin (Sulit - Analisis & Hitungan)
+            {
+                points: 15,
+                question: "Semakin <span class='text-red-600'>kasar</span> permukaan benda, maka gaya gesek statisnya akan semakin...",
+                options: ["Kecil", "Besar", "Tetap", "Menjadi nol"],
+                answer: 1
+            },
+            {
+                points: 15,
+                question: "Menurut <span class='text-blue-600'>Hukum II Newton</span>, jika gaya (F) yang bekerja pada benda <span class='text-purple-600'>tetap</span>, namun massanya (m) <span class='text-green-600'>diperbesar 2x lipat</span>, maka percepatannya (a) akan menjadi...",
+                options: ["2x semula", "4x semula", "1/2x semula (setengahnya)", "Tetap"],
+                answer: 2
+            },
+            {
+                points: 15,
+                question: "Sebuah mobil bergerak dengan <span class='text-cyan-500'>kecepatan tetap 72 km/jam</span>. Berapa jarak yang ditempuh selama 10 detik?",
+                options: ["720 meter", "200 meter", "20 meter", "72 meter"],
+                answer: 1 // 72 km/jam = 20 m/s. s = v*t = 20 * 10 = 200 m
+            },
+            {
+                points: 15,
+                question: "Manakah di bawah ini yang bertujuan <span class='text-yellow-700'>mengurangi</span> gaya gesek?",
+                options: ["Memberi pul pada sepatu bola", "Membuat ukiran pada ban mobil", "Memberi oli pada rantai sepeda", "Menggunakan rem cakram"],
+                answer: 2
+            },
+            {
+                points: 15,
+                question: "Sebuah <span class='text-gray-700'>batu besar</span> lebih sulit digerakkan daripada <span class='text-orange-300'>batu kecil</span>. Ini karena batu besar memiliki... yang lebih besar.",
+                options: ["Gaya gesek", "Kelembaman (Inersia)", "Gaya apung", "Warna"],
+                answer: 1
+            },
+
+            // 20 Poin (Sangat Sulit - HOTS)
+            {
+                points: 20,
+                question: "Seekor <span class='text-green-700'>katak</span> melompat dari daun teratai. Kaki katak mendorong daun ke bawah (Aksi). Apa <span class='text-red-600'>Reaksi</span>-nya menurut Hukum III Newton?",
+                options: ["Daun tenggelam", "Daun mendorong katak ke atas", "Air mendorong daun ke atas", "Katak jatuh ke air"],
+                answer: 1
+            },
+            {
+                points: 20,
+                question: "Grafik di bawah ini (garis lurus miring ke atas) menunjukkan hubungan antara <span class='text-blue-500'>kecepatan (v)</span> dan <span class='text-purple-500'>waktu (t)</span>. Gerak apakah ini?",
+                options: ["GLB (Kecepatan tetap)", "GLBB Dipercepat", "GLBB Diperlambat", "Benda diam"],
+                answer: 1 // Grafik v-t yg miring ke atas = percepatan konstan = GLBB Dipercepat
+            },
+            {
+                points: 20,
+                question: "Jika kamu berada di <span class='text-gray-400'>Bulan</span>, <span class='text-yellow-500'>massamu</span> akan... dan <span class='text-red-600'>gaya gesek</span> yang bisa kamu hasilkan (saat berjalan) akan...",
+                options: ["Berkurang, Berkurang", "Tetap, Berkurang", "Berkurang, Tetap", "Tetap, Tetap"],
+                answer: 1 // Massa tetap di mana saja. Gaya gesek (f = μ * N) berkurang karena N (gaya normal, yg terkait berat) berkurang drastis di bulan.
+            },
+            {
+                points: 20,
+                question: "Sebuah mobil mainan ditarik di lantai keramik, lalu di karpet. Di mana mobil mainan akan <span class='text-red-500'>berhenti lebih cepat</span> dan mengapa?",
+                options: ["Di keramik, karena gesekan kecil", "Di karpet, karena gesekan besar", "Di keramik, karena gesekan besar", "Di karpet, karena gesekan kecil"],
+                answer: 1
+            }
+        ];
+
+        // --- Variabel Global Game ---
+        let currentScore = 0;
+        let questionsOpened = 0;
+        let currentQuestion = null;
+        const totalQuestions = questions.length;
+        const colors = [
+            'bg-blue-600', 'bg-green-600', 'bg-purple-600', 'bg-red-600', 'bg-yellow-600'
+        ];
+
+        // --- DOM Elements ---
+        const gameBoard = document.getElementById('game-board');
+        const scoreDisplay = document.getElementById('score-display');
+        const modal = document.getElementById('modal');
+        const modalContent = document.getElementById('modal-content');
+        const modalPoints = document.getElementById('modal-points');
+        const questionText = document.getElementById('question-text');
+        const answerOptions = document.getElementById('answer-options');
+        const feedback = document.getElementById('feedback');
+        const resetButton = document.getElementById('reset-button');
+        const confettiContainer = document.getElementById('confetti-container');
+
+        // --- Fungsi Inisialisasi Game ---
+        function initGame() {
+            // Reset semua
+            gameBoard.innerHTML = '';
+            currentScore = 0;
+            questionsOpened = 0;
+            updateScore();
+            confettiContainer.innerHTML = ''; // Hapus sisa confetti
+
+            // Acak urutan soal agar lebih seru
+            const shuffledQuestions = questions.sort(() => Math.random() - 0.5);
+
+            // Buat kotak-kotak soal
+            shuffledQuestions.forEach((question, index) => {
+                // Tandai soal belum dibuka
+                question.opened = false;
+                // Tetapkan ID unik berdasarkan indeks setelah diacak
+                question.id = index;
+
+                const box = document.createElement('div');
+                box.className = 'game-box ' + colors[index % colors.length];
+                box.innerText = question.points;
+                box.dataset.id = index; // Gunakan indeks sbg ID
+
+                box.addEventListener('click', () => openQuestion(question));
+                gameBoard.appendChild(box);
+            });
+        }
+
+        // --- Fungsi Buka Soal ---
+        function openQuestion(question) {
+            if (question.opened) return; // Jika sudah dibuka, jangan lakukan apa-apa
+
+            currentQuestion = question; // Simpan soal yg sedang aktif
+            
+            // Isi data ke modal
+            modalPoints.innerText = question.points;
+            questionText.innerHTML = question.question; // Pakai innerHTML agar tag <span> terbaca
+            
+            // Kosongkan pilihan jawaban lama
+            answerOptions.innerHTML = '';
+            
+            // Buat tombol pilihan jawaban baru
+            question.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.className = 'answer-btn';
+                button.innerText = option;
+                button.addEventListener('click', () => checkAnswer(index, button));
+                answerOptions.appendChild(button);
+            });
+
+            // Reset feedback & tampilkan modal
+            feedback.innerText = '';
+            feedback.className = '';
+            modal.style.display = 'flex';
+            setTimeout(() => {
+                modalContent.style.transform = 'scale(1)'; // Efek popup
+            }, 10);
+        }
+
+        // --- Fungsi Cek Jawaban ---
+        function checkAnswer(selectedIndex, selectedButton) {
+            // Nonaktifkan semua tombol setelah memilih
+            Array.from(answerOptions.children).forEach(btn => {
+                btn.disabled = true;
+                btn.style.opacity = '0.7';
+            });
+
+            if (selectedIndex === currentQuestion.answer) {
+                // Jawaban Benar
+                currentScore += currentQuestion.points;
+                feedback.innerText = "BENAR! + " + currentQuestion.points + " Poin!";
+                feedback.className = 'correct';
+                selectedButton.style.backgroundColor = '#22c55e'; // Hijau
+                selectedButton.style.color = 'white';
+                selectedButton.style.borderColor = '#16a34a';
+            } else {
+                // Jawaban Salah
+                feedback.innerText = "SALAH! Jawaban yang benar adalah: " + currentQuestion.options[currentQuestion.answer];
+                feedback.className = 'incorrect';
+                selectedButton.style.backgroundColor = '#ef4444'; // Merah
+                selectedButton.style.color = 'white';
+                selectedButton.style.borderColor = '#dc2626';
+
+                // Tunjukkan jawaban yg benar
+                answerOptions.children[currentQuestion.answer].style.backgroundColor = '#22c55e';
+                answerOptions.children[currentQuestion.answer].style.color = 'white';
+            }
+
+            // Tandai soal sudah dibuka
+            currentQuestion.opened = true;
+            questionsOpened++;
+            
+            // Update skor di papan
+            updateScore();
+            
+            // Tandai kotak di papan sebagai 'opened'
+            const box = document.querySelector(`.game-box[data-id='${currentQuestion.id}']`);
+            if (box) {
+                box.classList.add('opened');
+                box.innerText = 'OK'; // Ubah teks jadi OK
+                box.style.fontSize = '2rem';
+            }
+
+            // Tutup modal setelah 2.5 detik
+            setTimeout(() => {
+                modal.style.display = 'none';
+                modalContent.style.transform = 'scale(0.95)'; // Efek tutup
+
+                // Cek apakah game selesai
+                if (questionsOpened === totalQuestions) {
+                    endGame();
+                }
+            }, 2500);
+        }
+
+        // --- Fungsi Update Skor ---
+        function updateScore() {
+            scoreDisplay.innerText = currentScore;
+        }
+
+        // --- Fungsi Game Selesai ---
+        function endGame() {
+            feedback.innerText = "PERMAINAN SELESAI! Skor Akhir: " + currentScore;
+            feedback.className = 'correct';
+            
+            // Tampilkan pesan akhir di modal (atau bisa juga di header)
+            questionText.innerHTML = `<span class'text-3xl font-bold'>SELAMAT!</span><br>Semua tantangan selesai! Skor akhir tim kalian adalah <span class='text-blue-600 text-4xl'>${currentScore}</span>`;
+            answerOptions.innerHTML = ''; // Kosongkan pilihan
+            modalPoints.innerText = 'FINAL';
+            
+            modal.style.display = 'flex';
+            modalContent.style.transform = 'scale(1)';
+
+            // Tembakkan Confetti!
+            triggerConfetti();
+        }
+
+        // --- Fungsi Confetti ---
+        function triggerConfetti() {
+            const confettiCount = 150;
+            const confettiColors = ['#fde047', '#f9a8d4', '#67e8f9', '#86efac', '#fca5a5'];
+
+            for (let i = 0; i < confettiCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'confetti-particle';
+                
+                const color = confettiColors[Math.floor(Math.random() * confettiColors.length)];
+                particle.style.backgroundColor = color;
+                
+                particle.style.left = Math.random() * 100 + 'vw';
+                particle.style.animationDelay = Math.random() * 2 + 's'; // Jatuh di waktu berbeda
+                
+                const size = Math.random() * 8 + 6; // Ukuran 6px - 14px
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+
+                confettiContainer.appendChild(particle);
+            }
+        }
+
+        // --- Event Listeners ---
+        // Mulai game saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', initGame);
+        
+        // Fungsi untuk tombol reset
+        resetButton.addEventListener('click', () => {
+             // Sembunyikan modal jika sedang terbuka
+            modal.style.display = 'none';
+            modalContent.style.transform = 'scale(0.95)';
+            // Mulai ulang game
+            initGame();
+        });
+
+    </script>
+</body>
+</html>
